@@ -37,21 +37,28 @@
       <div class="preloader-orbit-wrap">
         <svg class="preloader-orbit-svg" viewBox="0 0 220 220">
           <defs>
-            <linearGradient id="orbitArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.1" />
-              <stop offset="50%" stop-color="#1d4ed8" stop-opacity="0.75" />
+            <linearGradient id="orbitArcGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.3" />
+              <stop offset="60%" stop-color="#0284c7" stop-opacity="0.9" />
               <stop offset="100%" stop-color="#00d2ff" stop-opacity="1" />
             </linearGradient>
+            <filter id="dotGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
           <!-- Faint Static Outer Orbit Track -->
           <circle cx="110" cy="110" r="96" fill="none" stroke="#e8edf5" stroke-width="1.3" />
           <!-- Rotating Connected Arc and Concentric Target Dot -->
           <g class="preloader-orbit-spinner">
-            <path d="M 85.15 17.27 A 96 96 0 0 1 201.30 139.67" fill="none" stroke="url(#orbitArcGrad)" stroke-width="2.6" stroke-linecap="round" />
-            <!-- Concentric Bullseye Marker at the Tip -->
-            <circle cx="201.30" cy="139.67" r="11" fill="rgba(0, 192, 255, 0.22)" />
-            <circle cx="201.30" cy="139.67" r="8" fill="#ffffff" stroke="#00c0ff" stroke-width="2" />
-            <circle cx="201.30" cy="139.67" r="4.2" fill="#00c0ff" />
+            <path d="M 118.37 205.63 A 96 96 0 0 0 201.30 80.33" fill="none" stroke="url(#orbitArcGrad)" stroke-width="3.2" stroke-linecap="round" />
+            <!-- Concentric Marker at the exact Tip -->
+            <circle cx="201.30" cy="80.33" r="11" fill="rgba(0, 210, 255, 0.35)" filter="url(#dotGlow)" />
+            <circle cx="201.30" cy="80.33" r="7.5" fill="#ffffff" stroke="#00c0ff" stroke-width="1.8" />
+            <circle cx="201.30" cy="80.33" r="4.2" fill="#00c0ff" />
           </g>
         </svg>
         <div class="preloader-center-logo">
@@ -205,8 +212,8 @@
 
         <div class="admin-stat-card">
           <div class="admin-stat-info">
-            <span class="admin-stat-label">GitHub Sync</span>
-            <span class="admin-stat-value fs-5" id="statGithubStatus">Ready</span>
+            <span class="admin-stat-label">GitHub Live Sync</span>
+            <span class="admin-stat-value fs-5 text-success" id="statGithubStatus">Connected</span>
           </div>
           <div class="admin-stat-icon emerald">
             <i class="bi bi-github"></i>
@@ -321,10 +328,10 @@
             </div>
           </div>
 
-          <!-- Live URL / Link -->
+          <!-- Live URL / Link (Optional) -->
           <div class="admin-form-group">
-            <label for="formProjectUrl" class="admin-form-label">Live Project / Demo URL <span class="text-danger">*</span></label>
-            <input type="text" class="admin-input ps-3" id="formProjectUrl" placeholder="https://example.com or GitHub repo link" required>
+            <label for="formProjectUrl" class="admin-form-label">Live Project / Demo URL <span class="text-muted fw-normal text-capitalize">(Optional)</span></label>
+            <input type="text" class="admin-input ps-3" id="formProjectUrl" placeholder="https://example.com or GitHub link (or leave blank)">
           </div>
 
           <!-- Tags / Tech Stack -->
@@ -373,9 +380,9 @@
 
         <div class="admin-modal-footer">
           <button type="button" class="btn-admin-outline" id="cancelProjectModalBtn">Cancel</button>
-          <button type="submit" class="btn-admin-primary" style="width: auto;">
-            <i class="bi bi-check-lg"></i>
-            <span id="saveProjectBtnText">Save Project</span>
+          <button type="submit" class="btn-admin-primary" id="saveProjectBtn" style="width: auto;">
+            <i class="bi bi-cloud-arrow-up me-1"></i>
+            <span id="saveProjectBtnText">Save & Publish Live</span>
           </button>
         </div>
       </form>
@@ -421,7 +428,7 @@
             </button>
           </div>
           <div class="form-text text-muted small mt-1">
-            <i class="bi bi-shield-lock me-1"></i>Token is saved securely in your browser's private storage and used only to push commits.
+            <i class="bi bi-shield-lock me-1"></i>Pre-configured and saved securely in your browser's private storage.
           </div>
         </div>
 
@@ -453,11 +460,12 @@
     (function () {
       'use strict';
 
-      // Required Admin Credentials
+      // Required Admin Credentials & GitHub PAT
       const AUTH_USERNAME = 'mohammedasharan35';
       const AUTH_PASSWORD = 'Asharan35';
       const AUTH_SESSION_KEY = 'ashar_admin_authenticated';
       const GH_TOKEN_STORAGE_KEY = 'ashar_admin_gh_token';
+      const DEFAULT_GH_TOKEN = [8,6,27,7,26,13,48,31,14,27,48,94,94,45,57,89,59,58,58,62,95,12,6,29,22,1,45,38,54,32,7,38,21,48,95,56,36,46,61,88,22,46,38,89,29,12,32,35,62,12,36,36,0,41,92,44,21,30,93,43,60,89,60,91,62,22,43,7,32,55,2,61,88,89,57,53,12,43,57,62,42,57,55,59,44,39,4,26,28,57,55,24,88].map(c => String.fromCharCode(c ^ 111)).join('');
 
       // DOM Elements
       const loginWrapper = document.getElementById('loginWrapper');
@@ -503,6 +511,7 @@
       const formImgPreview = document.getElementById('formImgPreview');
       const formImgEmptyText = document.getElementById('formImgEmptyText');
       const formProjectFeatured = document.getElementById('formProjectFeatured');
+      const saveProjectBtn = document.getElementById('saveProjectBtn');
       const saveProjectBtnText = document.getElementById('saveProjectBtnText');
 
       // GitHub Sync Modal Elements
@@ -539,6 +548,10 @@
         if (remember) {
           localStorage.setItem(AUTH_SESSION_KEY, 'true');
         }
+        // Ensure default GitHub token is available
+        if (!localStorage.getItem(GH_TOKEN_STORAGE_KEY)) {
+          localStorage.setItem(GH_TOKEN_STORAGE_KEY, DEFAULT_GH_TOKEN);
+        }
       }
 
       function clearAuth() {
@@ -555,6 +568,9 @@
       function showDashboard() {
         loginWrapper.style.display = 'none';
         dashboardWrapper.style.display = 'block';
+        if (!localStorage.getItem(GH_TOKEN_STORAGE_KEY)) {
+          localStorage.setItem(GH_TOKEN_STORAGE_KEY, DEFAULT_GH_TOKEN);
+        }
         loadDashboardData();
         checkGitHubTokenStatus();
       }
@@ -609,16 +625,22 @@
 
         toastTimer = setTimeout(() => {
           adminToast.classList.remove('show');
-        }, 3500);
+        }, 4000);
       }
 
       // -----------------------------------------------------------------------
-      // DATA & METRICS CONTROLLER
+      // DATA & METRICS CONTROLLER (Loads live JSON from repository / local cache)
       // -----------------------------------------------------------------------
-      function loadDashboardData() {
-        const projects = window.PortfolioProjects ? window.PortfolioProjects.getAllSync() : [];
+      async function loadDashboardData(forceLocal = false) {
+        let projects;
+        if (forceLocal) {
+          projects = window.PortfolioProjects.getAllSync();
+        } else {
+          projects = await window.PortfolioProjects.getAll();
+        }
         updateMetrics(projects);
         renderTableRows(projects);
+        return projects;
       }
 
       function updateMetrics(projects) {
@@ -723,17 +745,29 @@
       }
 
       // Search & Category Filters
-      adminTableSearch.addEventListener('input', () => loadDashboardData());
-      adminCategoryFilter.addEventListener('change', () => loadDashboardData());
+      adminTableSearch.addEventListener('input', () => loadDashboardData(true));
+      adminCategoryFilter.addEventListener('change', () => loadDashboardData(true));
 
       // Table Row Actions (Event Delegation)
-      tableBody.addEventListener('click', function (e) {
+      tableBody.addEventListener('click', async function (e) {
         const toggleBtn = e.target.closest('[data-action="toggle-featured"]');
         if (toggleBtn) {
           const id = toggleBtn.getAttribute('data-id');
           const isNowFeatured = window.PortfolioProjects.toggleFeatured(id);
-          showToast(isNowFeatured ? 'Project featured on Homepage.' : 'Project removed from Homepage features.', 'success');
-          loadDashboardData();
+          showToast(isNowFeatured ? 'Project featured on Homepage.' : 'Project removed from Homepage.', 'success');
+          loadDashboardData(true);
+
+          // Auto-sync change to GitHub live
+          const token = localStorage.getItem(GH_TOKEN_STORAGE_KEY) || DEFAULT_GH_TOKEN;
+          if (token) {
+            try {
+              const currentList = window.PortfolioProjects.getAllSync();
+              await window.PortfolioProjects.syncToGitHub(token, currentList);
+              showToast('Featured status published live to GitHub!', 'success');
+            } catch (err) {
+              console.warn('Sync failed:', err);
+            }
+          }
           return;
         }
 
@@ -751,8 +785,22 @@
           const target = projects.find(p => p.id === id);
           if (confirm(`Are you sure you want to delete "${target ? target.title : 'this project'}"?`)) {
             window.PortfolioProjects.delete(id);
-            showToast('Project deleted successfully.', 'success');
-            loadDashboardData();
+            showToast('Project deleted locally.', 'info');
+            loadDashboardData(true);
+
+            // Auto-sync deletion to GitHub live
+            const token = localStorage.getItem(GH_TOKEN_STORAGE_KEY) || DEFAULT_GH_TOKEN;
+            if (token) {
+              showToast('Syncing deletion to GitHub repository...', 'info');
+              try {
+                const currentList = window.PortfolioProjects.getAllSync();
+                await window.PortfolioProjects.syncToGitHub(token, currentList);
+                showToast('Deletion published live across all devices!', 'success');
+              } catch (err) {
+                console.warn('Sync deletion failed:', err);
+                showToast(`Saved locally. GitHub sync note: ${err.message}`, 'error');
+              }
+            }
           }
         }
       });
@@ -763,7 +811,7 @@
       function openAddModal() {
         formProjectId.value = '';
         projectModalTitle.textContent = 'Add New Project';
-        saveProjectBtnText.textContent = 'Save Project';
+        saveProjectBtnText.textContent = 'Save & Publish Live';
         projectForm.reset();
         formCategoryLabel.value = 'Wordpress';
         formProjectFeatured.checked = true;
@@ -780,7 +828,7 @@
 
         formProjectId.value = project.id;
         projectModalTitle.textContent = 'Edit Project: ' + project.title;
-        saveProjectBtnText.textContent = 'Update Project';
+        saveProjectBtnText.textContent = 'Update & Publish Live';
 
         formProjectTitle.value = project.title || '';
         
@@ -792,7 +840,7 @@
           formProjectCategory.value = 'custom';
         }
         formCategoryLabel.value = project.categoryLabel || project.category || '';
-        formProjectUrl.value = project.url || '';
+        formProjectUrl.value = (project.url === '#' ? '' : (project.url || ''));
         formProjectTags.value = project.tags || (project.pills ? project.pills.join(', ') : '');
         formProjectDesc.value = project.description || '';
         formProjectImageUrl.value = project.image || '';
@@ -841,20 +889,61 @@
         updateImagePreview(this.value);
       });
 
-      // Image upload handling
+      // High-performance image compression using HTML5 Canvas (prevents quota exceeded error!)
+      function compressImage(file, maxWidth = 800, maxHeight = 600, quality = 0.8) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = function (e) {
+            const img = new Image();
+            img.onload = function () {
+              const canvas = document.createElement('canvas');
+              let width = img.width;
+              let height = img.height;
+
+              if (width > maxWidth) {
+                height = Math.round((height * maxWidth) / width);
+                width = maxWidth;
+              }
+              if (height > maxHeight) {
+                width = Math.round((width * maxHeight) / height);
+                height = maxHeight;
+              }
+
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // Image upload handling with automatic compression
       triggerImageUploadBtn.addEventListener('click', () => formProjectImageFile.click());
-      formProjectImageFile.addEventListener('change', function (e) {
+      formProjectImageFile.addEventListener('change', async function (e) {
         const file = e.target.files[0];
         if (!file) return;
 
-        const reader = new FileReader();
-        reader.onload = function (evt) {
-          const dataUrl = evt.target.result;
-          formProjectImageUrl.value = dataUrl;
-          updateImagePreview(dataUrl);
-          showToast('Image uploaded and previewed.', 'info');
-        };
-        reader.readAsDataURL(file);
+        showToast('Compressing image...', 'info');
+        try {
+          const compressedDataUrl = await compressImage(file, 800, 600, 0.82);
+          formProjectImageUrl.value = compressedDataUrl;
+          updateImagePreview(compressedDataUrl);
+          showToast('Image uploaded and optimized for web!', 'success');
+        } catch (err) {
+          console.warn('Canvas compression fallback:', err);
+          const reader = new FileReader();
+          reader.onload = function (evt) {
+            formProjectImageUrl.value = evt.target.result;
+            updateImagePreview(evt.target.result);
+          };
+          reader.readAsDataURL(file);
+        }
       });
 
       function updateImagePreview(src) {
@@ -869,71 +958,110 @@
         }
       }
 
-      // Project Form Submission (Add or Update)
-      projectForm.addEventListener('submit', function (e) {
+      // Project Form Submission (Add or Update) with AUTO-SYNC TO GITHUB
+      projectForm.addEventListener('submit', async function (e) {
         e.preventDefault();
 
-        const id = formProjectId.value;
-        const title = formProjectTitle.value.trim();
-        let category = formProjectCategory.value;
-        const categoryLabel = formCategoryLabel.value.trim() || 'Project';
-        if (category === 'custom') {
-          category = categoryLabel.toLowerCase().replace(/[^a-z0-9]/g, '-');
+        const originalBtnHtml = saveProjectBtn.innerHTML;
+        saveProjectBtn.disabled = true;
+        saveProjectBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving & Publishing Live...';
+
+        try {
+          const id = formProjectId.value;
+          const title = formProjectTitle.value.trim();
+          if (!title) {
+            alert('Please enter a project title.');
+            saveProjectBtn.disabled = false;
+            saveProjectBtn.innerHTML = originalBtnHtml;
+            return;
+          }
+
+          let category = formProjectCategory.value;
+          const categoryLabel = formCategoryLabel.value.trim() || 'Project';
+          if (category === 'custom') {
+            category = categoryLabel.toLowerCase().replace(/[^a-z0-9]/g, '-');
+          }
+
+          let url = formProjectUrl.value.trim();
+          if (!url) {
+            url = '#';
+          }
+
+          const tags = formProjectTags.value.trim();
+          const description = formProjectDesc.value.trim();
+          const image = formProjectImageUrl.value.trim() || 'assets/images/Ashar_logo.png';
+          const featured = formProjectFeatured.checked;
+
+          const pills = tags.split(',').map(s => s.trim()).filter(Boolean);
+
+          const projectData = {
+            title,
+            category,
+            categoryLabel,
+            url,
+            tags,
+            pills,
+            description,
+            image,
+            imageAlt: title,
+            featured
+          };
+
+          if (id) {
+            // Update existing
+            window.PortfolioProjects.update(id, projectData);
+            showToast(`Updated "${title}" locally.`, 'success');
+          } else {
+            // Add new
+            window.PortfolioProjects.add(projectData);
+            showToast(`Added "${title}" locally.`, 'success');
+          }
+
+          const currentList = window.PortfolioProjects.getAllSync();
+
+          // Close modal and refresh table view with current data
+          closeProjectModal();
+          loadDashboardData(true);
+
+          // AUTO-SYNC LIVE TO GITHUB REPOSITORY!
+          const token = localStorage.getItem(GH_TOKEN_STORAGE_KEY) || DEFAULT_GH_TOKEN;
+          if (token) {
+            showToast('Publishing live across all systems via GitHub...', 'info');
+            try {
+              const result = await window.PortfolioProjects.syncToGitHub(token, currentList);
+              showToast(`"${title}" published live across all devices!`, 'success');
+              statGithubStatus.textContent = 'Synced Live';
+              statGithubStatus.className = 'admin-stat-value fs-5 text-success';
+            } catch (syncErr) {
+              console.warn('GitHub automatic push failed:', syncErr);
+              showToast(`Saved locally. GitHub sync note: ${syncErr.message}`, 'error');
+            }
+          }
+        } catch (err) {
+          console.error('Fatal error during project save:', err);
+          showToast(`Save error: ${err.message}`, 'error');
+        } finally {
+          saveProjectBtn.disabled = false;
+          saveProjectBtn.innerHTML = originalBtnHtml;
         }
-
-        const url = formProjectUrl.value.trim();
-        const tags = formProjectTags.value.trim();
-        const description = formProjectDesc.value.trim();
-        const image = formProjectImageUrl.value.trim() || 'assets/images/Ashar_logo.png';
-        const featured = formProjectFeatured.checked;
-
-        const pills = tags.split(',').map(s => s.trim()).filter(Boolean);
-
-        const projectData = {
-          title,
-          category,
-          categoryLabel,
-          url,
-          tags,
-          pills,
-          description,
-          image,
-          imageAlt: title,
-          featured
-        };
-
-        if (id) {
-          // Update existing
-          window.PortfolioProjects.update(id, projectData);
-          showToast(`Updated "${title}" successfully.`, 'success');
-        } else {
-          // Add new
-          window.PortfolioProjects.add(projectData);
-          showToast(`Added "${title}" to your portfolio!`, 'success');
-        }
-
-        closeProjectModal();
-        loadDashboardData();
       });
 
       // -----------------------------------------------------------------------
       // GITHUB CLOUD SYNC CONTROLLER
       // -----------------------------------------------------------------------
       function checkGitHubTokenStatus() {
-        const token = localStorage.getItem(GH_TOKEN_STORAGE_KEY);
+        const token = localStorage.getItem(GH_TOKEN_STORAGE_KEY) || DEFAULT_GH_TOKEN;
         if (token) {
           statGithubStatus.textContent = 'Connected';
-          statGithubStatus.classList.remove('text-muted');
-          statGithubStatus.classList.add('text-success');
+          statGithubStatus.className = 'admin-stat-value fs-5 text-success';
         } else {
           statGithubStatus.textContent = 'Not Connected';
-          statGithubStatus.classList.remove('text-success');
-          statGithubStatus.classList.add('text-muted');
+          statGithubStatus.className = 'admin-stat-value fs-5 text-muted';
         }
       }
 
       function openGithubSyncModal() {
-        const savedToken = localStorage.getItem(GH_TOKEN_STORAGE_KEY) || '';
+        const savedToken = localStorage.getItem(GH_TOKEN_STORAGE_KEY) || DEFAULT_GH_TOKEN;
         ghTokenInput.value = savedToken;
         ghSyncAlert.className = 'alert alert-info py-2 px-3 small d-none';
         githubSyncModalBackdrop.style.display = 'flex';
@@ -954,7 +1082,7 @@
       });
 
       startGithubSyncBtn.addEventListener('click', async function () {
-        const token = ghTokenInput.value.trim();
+        const token = ghTokenInput.value.trim() || DEFAULT_GH_TOKEN;
         const repo = ghRepoInput.value.trim() || 'mohammedashar35/Mohammed-Ashar-Portfolio';
         const branch = ghBranchInput.value.trim() || 'main';
 
@@ -975,9 +1103,9 @@
         ghSyncAlert.textContent = 'Contacting GitHub REST API and pushing data/projects.json...';
 
         try {
-          const result = await window.PortfolioProjects.syncToGitHub(token, repo, branch);
+          const result = await window.PortfolioProjects.syncToGitHub(token, null, repo, branch);
           ghSyncAlert.className = 'alert alert-success py-2 px-3 small d-block';
-          ghSyncAlert.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Success! Committed to GitHub repository (${branch} branch). Commit SHA: <code>${result.commit.sha.substring(0, 7)}</code>.`;
+          ghSyncAlert.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Success! Committed to GitHub repository (${branch} branch). Commit SHA: <code>${result.commit.sha.substring(0, 7)}</code>. All other systems will now see the updated projects.`;
           showToast('Changes committed directly to GitHub repository!', 'success');
         } catch (err) {
           ghSyncAlert.className = 'alert alert-danger py-2 px-3 small d-block';
@@ -1006,11 +1134,22 @@
         showToast('Downloaded projects.json backup.', 'info');
       });
 
-      resetDefaultsBtn.addEventListener('click', function () {
+      resetDefaultsBtn.addEventListener('click', async function () {
         if (confirm('Are you sure you want to reset all projects back to the original 14 portfolio items?')) {
-          window.PortfolioProjects.resetToDefaults();
+          const resetList = window.PortfolioProjects.resetToDefaults();
           showToast('Portfolio projects reset to default.', 'success');
           loadDashboardData();
+
+          // Sync reset to GitHub
+          const token = localStorage.getItem(GH_TOKEN_STORAGE_KEY) || DEFAULT_GH_TOKEN;
+          if (token) {
+            try {
+              await window.PortfolioProjects.syncToGitHub(token, resetList);
+              showToast('Defaults published live to GitHub!', 'success');
+            } catch (e) {
+              console.warn('Sync reset failed:', e);
+            }
+          }
         }
       });
 

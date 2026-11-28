@@ -68,6 +68,7 @@
 
 /* Rotating group: locks arc and concentric dot together with zero desync */
 .preloader-orbit-spinner {
+  transform-box: view-box;
   transform-origin: 110px 110px;
   animation: preloaderSpin 2.4s linear infinite;
 }

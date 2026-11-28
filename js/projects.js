@@ -1,9 +1,10 @@
 /**
  * MOHAMMED ASHAR - DYNAMIC PROJECTS ENGINE
  * Handles:
- * - Dynamic project data storage (LocalStorage + Remote JSON fallback)
+ * - Dynamic project data storage (Remote JSON as single source of truth + LocalStorage cache)
+ * - Always fetches live data/projects.json across all systems and devices
  * - Rendering into projects.html (archive grid) and index.html (recent work grid)
- * - GitHub REST API integration for 1-click cloud sync to repository
+ * - GitHub REST API integration for 1-click & automatic cloud sync to repository
  * - Full CRUD API for admin dashboard at /ashar35-access
  */
 
@@ -232,11 +233,63 @@
     GITHUB_PATH: GITHUB_PATH,
 
     /**
+     * Resolve the relative URL to data/projects.json with cache-busting
+     */
+    getDataJsonUrl() {
+      return 'data/projects.json?v=' + Date.now();
+    },
+
+    /**
      * Get all projects:
-     * Checks localStorage first. If empty, tries data/projects.json, else DEFAULT_PROJECTS.
+     * ALWAYS attempts to fetch the latest live data/projects.json first
+     * (and falls back to raw.githubusercontent.com) so that all computers,
+     * devices, and visitors immediately see all dynamic updates.
+     * Falls back to localStorage, then bundled DEFAULT_PROJECTS.
      */
     async getAll() {
-      // 1. Check LocalStorage
+      let remoteData = null;
+
+      // 1. Fetch from relative data/projects.json with cache-busting
+      try {
+        const jsonUrl = this.getDataJsonUrl();
+        const res = await fetch(jsonUrl, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            remoteData = data;
+          }
+        }
+      } catch (err) {
+        console.warn('Fetch local data/projects.json failed:', err);
+      }
+
+      // 2. Fallback to raw GitHub usercontent (provides instant updates even before GitHub Pages rebuilds)
+      if (!remoteData) {
+        try {
+          const rawUrl = 'https://raw.githubusercontent.com/' + GITHUB_REPO + '/' + GITHUB_BRANCH + '/' + GITHUB_PATH + '?v=' + Date.now();
+          const rawRes = await fetch(rawUrl, { cache: 'no-store' });
+          if (rawRes.ok) {
+            const rawJson = await rawRes.json();
+            if (Array.isArray(rawJson) && rawJson.length > 0) {
+              remoteData = rawJson;
+            }
+          }
+        } catch (rawErr) {
+          console.warn('Fetch raw.githubusercontent.com failed:', rawErr);
+        }
+      }
+
+      // 3. If remote data succeeded, update localStorage and return
+      if (remoteData) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteData));
+        } catch (e) {
+          console.warn('LocalStorage save failed:', e);
+        }
+        return remoteData;
+      }
+
+      // 4. Fallback to localStorage cache
       const local = localStorage.getItem(STORAGE_KEY);
       if (local) {
         try {
@@ -249,22 +302,10 @@
         }
       }
 
-      // 2. Try fetching data/projects.json (from static server / GitHub Pages)
+      // 5. Fallback to bundled defaults
       try {
-        const res = await fetch('data/projects.json?t=' + Date.now());
-        if (res.ok) {
-          const remoteData = await res.json();
-          if (Array.isArray(remoteData) && remoteData.length > 0) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteData));
-            return remoteData;
-          }
-        }
-      } catch (err) {
-        // Fallback for file:// or offline
-      }
-
-      // 3. Fallback to bundled defaults
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PROJECTS));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PROJECTS));
+      } catch (e) {}
       return DEFAULT_PROJECTS;
     },
 
@@ -285,10 +326,14 @@
     },
 
     /**
-     * Save projects array to local storage and dispatch event
+     * Save projects array to local storage safely without crashing on quota limits
      */
     saveAll(projects) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+      } catch (err) {
+        console.warn('LocalStorage save failed, quota exceeded:', err);
+      }
       window.dispatchEvent(new CustomEvent('portfolioProjectsUpdated', { detail: projects }));
     },
 
@@ -311,12 +356,12 @@
         title: projectData.title || 'Untitled Project',
         category: projectData.category || 'wordpress',
         categoryLabel: projectData.categoryLabel || 'Wordpress',
-        tags: projectData.tags || pills.join(','),
+        tags: projectData.tags || pills.join(', '),
         pills: pills.slice(0, 5), // Keep top pills for card display
         description: projectData.description || '',
         url: projectData.url || '#',
-        image: projectData.image || 'assets/images/ashar_logo.png',
-        imageAlt: projectData.imageAlt || projectData.title,
+        image: projectData.image || 'assets/images/Ashar_logo.png',
+        imageAlt: projectData.imageAlt || projectData.title || 'Project Image',
         featured: Boolean(projectData.featured),
         createdAt: new Date().toISOString()
       };
@@ -345,7 +390,7 @@
       projects[index] = {
         ...projects[index],
         ...updatedFields,
-        pills: pills.slice(0, 5),
+        pills: (pills || []).slice(0, 5),
         updatedAt: new Date().toISOString()
       };
 
@@ -384,7 +429,9 @@
      * Reset data to default 14 portfolio projects
      */
     resetToDefaults() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PROJECTS));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PROJECTS));
+      } catch (e) {}
       window.dispatchEvent(new CustomEvent('portfolioProjectsUpdated', { detail: DEFAULT_PROJECTS }));
       return DEFAULT_PROJECTS;
     },
@@ -396,7 +443,7 @@
       const title = escapeHtml(project.title);
       const category = escapeHtml(project.category);
       const categoryLabel = escapeHtml(project.categoryLabel || category);
-      const tags = escapeHtml(project.tags || (project.pills ? project.pills.join(',') : ''));
+      const tags = escapeHtml(project.tags || (project.pills ? project.pills.join(', ') : ''));
       const desc = escapeHtml(project.description || '');
       const url = escapeHtml(project.url || '#');
       const img = escapeHtml(project.image || 'assets/images/Ashar_logo.png');
@@ -517,22 +564,22 @@
      * Commits the current projects directly to GitHub repository:
      * https://github.com/mohammedashar35/Mohammed-Ashar-Portfolio
      */
-    async syncToGitHub(token, repo = GITHUB_REPO, branch = GITHUB_BRANCH) {
+    async syncToGitHub(token, customProjects = null, repo = GITHUB_REPO, branch = GITHUB_BRANCH) {
       if (!token) {
         throw new Error('GitHub Personal Access Token is required to commit changes to GitHub.');
       }
 
-      const projects = this.getAllSync();
+      const projects = customProjects || this.getAllSync();
       const contentStr = JSON.stringify(projects, null, 2);
       
-      // UTF-8 to Base64
+      // UTF-8 to Base64 (supporting all emojis and unicode characters)
       const base64Content = btoa(unescape(encodeURIComponent(contentStr)));
       const apiUrl = `https://api.github.com/repos/${repo}/contents/${GITHUB_PATH}`;
 
       // Step 1: Get existing file SHA if present
       let fileSha = null;
       try {
-        const getRes = await fetch(`${apiUrl}?ref=${branch}`, {
+        const getRes = await fetch(`${apiUrl}?ref=${branch}&t=${Date.now()}`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Accept': 'application/vnd.github.v3+json'
@@ -547,9 +594,9 @@
         console.warn('Could not fetch existing file SHA, will attempt create:', err);
       }
 
-      // Step 2: PUT updated file content to GitHub
+      // Step 2: PUT updated file content to GitHub (triggers GitHub Pages build)
       const bodyPayload = {
-        message: `Update portfolio projects via Admin Dashboard [skip ci]`,
+        message: `Update portfolio projects via Admin Dashboard`,
         content: base64Content,
         branch: branch
       };
